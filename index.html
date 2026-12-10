@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1226">
+<meta name="description" content="YauldAi - a friendly helper that answers questions, does math, checks the weather and more.">
+<title>YauldAi</title>
+<style>
+body[data-theme="dark"]{--bg:#0b0e1f;--panel:#151a35;--panel2:#1d2448;--line:#2b3566;--text:#f2f4ff;--muted:#a7b0d6;--me:#3a7bff;--bot:#1c2347;--chip:#1d2448;--glow:#1d2a63}
+body[data-theme="light"]{--bg:#f2f5fc;--panel:#ffffff;--panel2:#eef2fb;--line:#d9e0f0;--text:#161c33;--muted:#5d6886;--me:#3a7bff;--bot:#ffffff;--chip:#ffffff;--glow:#dfe8ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(circle at 15% 0%,var(--glow),transparent 45%),radial-gradient(circle at 90% 100%,color-mix(in srgb,#9b5bff 18%,transparent),transparent 45%),var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column;height:100dvh}
+button,input{font:inherit}
+button{cursor:pointer;border:0;border-radius:12px;padding:9px 12px;background:var(--panel2);color:var(--text);display:inline-flex;align-items:center;gap:6px}
+.ic{width:18px;height:18px;flex:none}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(12px)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand b{font-size:21px;font-weight:900;letter-spacing:-.5px;background:linear-gradient(90deg,#55a2ff,#bd79ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand small{display:block;font-size:12px;color:var(--muted);line-height:1}
+.tools{display:flex;gap:6px}
+.tools button{padding:8px}
+.tools button.on{background:linear-gradient(110deg,#3a7bff,#8d5bff);color:#fff}
+main{flex:1;overflow-y:auto;padding:18px 12px 8px}
+.chat{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.msg{display:flex;gap:9px;align-items:flex-end;animation:pop .25s ease}
+.msg.me{flex-direction:row-reverse}
+.bubble{max-width:min(82%,600px);padding:11px 14px;border-radius:18px;background:var(--bot);border:1px solid var(--line);overflow-wrap:anywhere;white-space:pre-wrap}
+.msg.me .bubble{background:var(--me);color:#fff;border-color:transparent;border-bottom-right-radius:6px}
+.msg.bot .bubble{border-bottom-left-radius:6px}
+.bubble a{color:#6aa6ff}
+.msg.me .bubble a{color:#fff}
+.bubble .src{display:block;margin-top:6px;font-size:12px;color:var(--muted)}
+.bubble img.thumb{display:block;max-width:180px;max-height:140px;border-radius:10px;margin-top:8px;object-fit:cover}
+.face{width:34px;height:34px;flex:none}
+.typing span{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted);margin:0 2px;animation:blink 1.2s infinite}
+.typing span:nth-child(2){animation-delay:.2s}.typing span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}}
+.welcome{text-align:center;padding:24px 10px 6px}
+.welcome .face{width:84px;height:84px;margin:0 auto 6px}
+.welcome h1{margin:6px 0 4px;font-size:26px}
+.welcome p{color:var(--muted);margin:0 auto;max-width:460px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px auto 4px;max-width:680px}
+.chips button{background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:8px 13px;font-size:14px}
+footer{padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 85%,transparent)}
+.bar{max-width:760px;margin:0 auto;display:flex;gap:8px;align-items:center}
+.bar input{flex:1;min-width:0;padding:13px 15px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--text);outline:none}
+.bar input:focus{border-color:#3a7bff}
+.bar button{border-radius:50%;width:46px;height:46px;justify-content:center;padding:0}
+#send{background:linear-gradient(110deg,#3a7bff,#8d5bff);color:#fff}
+#mic.listening{background:#e0455f;color:#fff}
+.note{max-width:760px;margin:6px auto 0;text-align:center;font-size:11px;color:var(--muted)}
+</style>
+</head>
+<body data-theme="dark">
+<header>
+  <div class="brand"><span id="logo"></span><div><b>YauldAi</b><small>Your friendly helper</small></div></div>
+  <div class="tools">
+    <button id="voiceBtn" title="Read answers out loud" aria-label="Read answers out loud" data-icon="speaker"></button>
+    <button id="themeBtn" title="Light or dark" aria-label="Switch light or dark" data-icon="moon"></button>
+    <button id="clearBtn" title="Clear chat" aria-label="Clear chat" data-icon="trash"></button>
+  </div>
+</header>
+<main id="scroller"><div class="chat" id="chat"></div></main>
+<footer>
+  <form class="bar" id="form" autocomplete="off">
+    <button type="button" id="mic" aria-label="Speak" data-icon="mic"></button>
+    <input id="input" placeholder="Ask me anything…" maxlength="300" aria-label="Your message">
+    <button type="submit" id="send" aria-label="Send" data-icon="send"></button>
+  </form>
+  <div class="note">YauldAi runs on its own code, no AI model. Facts come from Wikipedia and other public sources, so double-check important things.</div>
+</footer>
+
+<script>
+/*CORE-START*/
+/* =====================================================================
+   YauldAi core: pure helpers (math, conversions, text understanding)
+   ===================================================================== */
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const fmt=n=>{if(!isFinite(n))return String(n);if(Math.abs(n)>=1e15||(Math.abs(n)<1e-6&&n!==0))return n.toExponential(6);return n.toLocaleString("en-US",{maximumFractionDigits:10})};
+
+/* ---- Math: words to symbols, then a safe calculator (no eval) ---- */
+function mathify(q){
+  let s=" "+q.toLowerCase()+" ";
+  s=s.replace(/[?=]/g," ").replace(/\b(what'?s|what is|whats|calculate|compute|solve|how much is|tell me)\b/g," ");
+  s=s.replace(/square root of\s*([\d.]+)/g,"sqrt($1)").replace(/cube root of\s*([\d.]+)/g,"cbrt($1)");
+  s=s.replace(/\bplus\b|\band\b/g,"+").replace(/\bminus\b/g,"-").replace(/\b(times|multiplied by)\b/g,"*").replace(/(\d)\s*x\s*(\d)/g,"$1*$2");
+  s=s.replace(/\b(divided by|over)\b/g,"/").replace(/\bto the power of\b/g,"^").replace(/\bsquared\b/g,"^2").replace(/\bcubed\b/g,"^3").replace(/\bmod(ulo)?\b/g,"mod");
+  s=s.replace(/×/g,"*").replace(/÷/g,"/").replace(/(\d),(\d{3})/g,"$1$2");
+  return s.trim();
+}
+function looksLikeMath(q){
+  const s=mathify(q);
+  if(!/\d/.test(s))return false;
+  if(!/^[\d\s+\-*/^%().!,a-z]*$/.test(s))return false;
+  const words=(s.match(/[a-z]+/g)||[]).filter(w=>!["sqrt","cbrt","sin","cos","tan","log","ln","abs","round","floor","ceil","pi","e","mod"].includes(w));
+  return words.length===0&&(/[+\-*/^%!]|sqrt|cbrt|sin|cos|tan|log|ln|abs|round|floor|ceil/.test(s));
+}
+function calc(input){
+  const src=mathify(input);let i=0;
+  const toks=[];
+  while(i<src.length){
+    const c=src[i];
+    if(/\s/.test(c)){i++;continue}
+    if(/[\d.]/.test(c)){let j=i;while(j<src.length&&/[\d.]/.test(src[j]))j++;const n=src.slice(i,j);if((n.match(/\./g)||[]).length>1)throw new Error("bad number");toks.push({t:"n",v:parseFloat(n)});i=j;continue}
+    if(/[a-z]/.test(c)){let j=i;while(j<src.length&&/[a-z]/.test(src[j]))j++;toks.push({t:"id",v:src.slice(i,j)});i=j;continue}
+    if("+-*/^%()!".includes(c)){toks.push({t:"op",v:c});i++;continue}
+    throw new Error("bad char");
+  }
+  let p=0;const peek=()=>toks[p],eat=v=>{const k=toks[p];if(!k||(v&&k.v!==v))throw new Error("syntax");p++;return k};
+  const FN={sqrt:Math.sqrt,cbrt:Math.cbrt,abs:Math.abs,round:Math.round,floor:Math.floor,ceil:Math.ceil,log:Math.log10,ln:Math.log,sin:x=>Math.sin(x*Math.PI/180),cos:x=>Math.cos(x*Math.PI/180),tan:x=>Math.tan(x*Math.PI/180)};
+  const fact=n=>{if(n<0||n>170||n%1)throw new Error("factorial");let r=1;for(let k=2;k<=n;k++)r*=k;return r};
+  function expr(){let v=term();while(peek()&&(peek().v==="+"||peek().v==="-")){const o=eat().v,r=term();v=o==="+"?v+r:v-r}return v}
+  function term(){let v=power();while(peek()&&(peek().v==="*"||peek().v==="/"||peek().v==="mod")){const o=eat().v,r=power();v=o==="*"?v*r:o==="/"?v/r:v%r}return v}
+  function power(){const b=unary();if(peek()&&peek().v==="^"){eat();return Math.pow(b,power())}return b}
+  function unary(){if(peek()&&(peek().v==="-"||peek().v==="+")){const o=eat().v,v=unary();return o==="-"?-v:v}return postfix()}
+  function postfix(){let v=primary();while(peek()&&(peek().v==="!"||peek().v==="%")){const o=eat().v;v=o==="!"?fact(v):v/100}return v}
+  function primary(){
+    const k=peek();if(!k)throw new Error("syntax");
+    if(k.t==="n"){eat();return k.v}
+    if(k.v==="("){eat();const v=expr();eat(")");return v}
+    if(k.t==="id"){eat();if(k.v==="pi")return Math.PI;if(k.v==="e")return Math.E;
+      if(FN[k.v]){let a;if(peek()&&peek().v==="("){eat();a=expr();eat(")")}else a=unary();return FN[k.v](a)}}
+    throw new Error("syntax");
+  }
+  const v=expr();if(p<toks.length)throw new Error("syntax");return v;
+}
+function percentOf(q){const m=q.toLowerCase().match(/(-?[\d.,]+)\s*(%|percent)\s*of\s*(-?[\d.,]+)/);if(!m)return null;const a=parseFloat(m[1].replace(/,/g,"")),b=parseFloat(m[3].replace(/,/g,""));return {a,b,r:a/100*b}}
+
+/* ---- Unit conversions ---- */
+const UNITS={
+  length:{base:"meter",u:{mm:.001,millimeter:.001,cm:.01,centimeter:.01,m:1,meter:1,metre:1,km:1000,kilometer:1000,kilometre:1000,in:.0254,inch:.0254,ft:.3048,foot:.3048,feet:.3048,yd:.9144,yard:.9144,mi:1609.344,mile:1609.344}},
+  mass:{base:"gram",u:{mg:.001,milligram:.001,g:1,gram:1,kg:1000,kilogram:1000,lb:453.59237,lbs:453.59237,pound:453.59237,oz:28.349523,ounce:28.349523,tonne:1e6,stone:6350.29}},
+  volume:{base:"liter",u:{ml:.001,milliliter:.001,millilitre:.001,l:1,liter:1,litre:1,gal:3.785411784,gallon:3.785411784,cup:.2365882365,tbsp:.01478676,tablespoon:.01478676,tsp:.00492892,teaspoon:.00492892,pint:.473176473,quart:.946352946,"fl oz":.0295735,"fluid ounce":.0295735}},
+  speed:{base:"m/s",u:{"m/s":1,mph:.44704,"km/h":.2777778,kph:.2777778,"kilometers per hour":.2777778,"miles per hour":.44704,knot:.514444}},
+  time:{base:"second",u:{ms:.001,millisecond:.001,s:1,sec:1,second:1,min:60,minute:60,h:3600,hr:3600,hour:3600,day:86400,week:604800,month:2629800,year:31557600}},
+  data:{base:"byte",u:{b:1,byte:1,kb:1e3,kilobyte:1e3,mb:1e6,megabyte:1e6,gb:1e9,gigabyte:1e9,tb:1e12,terabyte:1e12}}
+};
+const TEMP={c:"c",celsius:"c","°c":"c",centigrade:"c",f:"f",fahrenheit:"f","°f":"f",k:"k",kelvin:"k"};
+function unitKey(raw){
+  let u=raw.trim().toLowerCase().replace(/\.$/,"").replace(/^degrees?\s+/,"");
+  if(TEMP[u])return {cat:"temp",key:TEMP[u]};
+  const tries=[u,u.replace(/es$/,""),u.replace(/s$/,""),u.replace(/ies$/,"y")];
+  for(const t of tries)for(const [cat,d] of Object.entries(UNITS))if(d.u[t]!==undefined)return {cat,key:t};
+  return null;
+}
+function convertUnits(q){
+  const m=q.toLowerCase().replace(/,/g,"").match(/(-?\d*\.?\d+)\s*([a-z°/ ]+?)\s+(?:to|in|into|as)\s+([a-z°/ ]+?)\s*\??$/);
+  if(!m)return null;
+  const n=parseFloat(m[1]),from=unitKey(m[2]),to=unitKey(m[3]);
+  if(!from||!to||from.cat!==to.cat)return null;
+  let r;
+  if(from.cat==="temp"){const c=from.key==="c"?n:from.key==="f"?(n-32)*5/9:n-273.15;r=to.key==="c"?c:to.key==="f"?c*9/5+32:c+273.15;
+    const L={c:"°C",f:"°F",k:"K"};return `${fmt(n)} ${L[from.key]} is **${fmt(+r.toFixed(2))} ${L[to.key]}**.`}
+  r=n*UNITS[from.cat].u[from.key]/UNITS[to.cat].u[to.key];
+  return `${fmt(n)} ${m[2].trim()} is **${fmt(+r.toPrecision(8))} ${m[3].trim()}**.`;
+}
+
+/* ---- Understanding: clean up a question into a topic ---- */
+function topicOf(q){
+  return q.replace(/[?!.]+$/,"").replace(/^(hey|hi|ok|okay|so|um|yauldai|yauld)[, ]+/i,"")
+    .replace(/^(can you |could you |please |do you know |i want to know |i wanna know )+/i,"")
+    .replace(/^(tell me (about|something about)|what do you know about|explain|describe|who (is|was|are|were)|what (is|are|was|were)|what'?s|whats|who'?s|define|search( for)?|look up|info on|information (on|about))\s+/i,"")
+    .replace(/^(a|an|the)\s+/i,"").trim();
+}
+
+/* ---- Small talk ---- */
+const JOKES=["Why don't skeletons fight each other? They don't have the guts.","What do you call a fake noodle? An impasta.","Why did the scarecrow win an award? Because he was outstanding in his field.","How do you organize a space party? You planet.","Why can't a bicycle stand up by itself? It's two tired.","What do you call a bear with no teeth? A gummy bear.","Why did the math book look sad? It had too many problems.","What do clouds wear under their shorts? Thunderwear.","Why did the cookie go to the doctor? It felt crummy.","What's a computer's favorite snack? Microchips."];
+const FACTS=["Octopuses have three hearts and blue blood.","Honey found in ancient Egyptian tombs was still edible thousands of years later.","Bananas are berries, but strawberries aren't.","A day on Venus is longer than its whole year.","Sharks existed before trees did.","Wombats make cube-shaped poop.","There are more possible chess games than atoms in the observable universe.","Sea otters hold hands while sleeping so they don't drift apart.","Your brain uses about 20% of your body's energy.","Lightning is about five times hotter than the surface of the Sun.","A group of flamingos is called a flamboyance.","The Eiffel Tower can grow about 15 cm taller in summer because metal expands in heat."];
+const COMPLIMENTS=["You ask great questions!","Talking with you is the best part of my day.","You've got a curious mind, and that's awesome.","I bet you're really fun to hang out with."];
+/*CORE-END*/
+
+/* =====================================================================
+   YauldAi brain: decides what kind of message it is and answers
+   ===================================================================== */
+const store={get(k,d){try{const v=localStorage.getItem("yauldai_"+k);return v===null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem("yauldai_"+k,JSON.stringify(v))}catch{}}};
+let userName=store.get("name","");
+let lastTopic=null;
+const hi=()=>userName?pick(["Hey "+userName+"!","Hi "+userName+"!","Hello again, "+userName+"!"]):pick(["Hey there!","Hi!","Hello!","Hey, friend!"]);
+
+async function getJSON(url){const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+
+const WEATHER={0:"clear skies",1:"mostly clear",2:"partly cloudy",3:"cloudy",45:"foggy",48:"foggy with frost",51:"light drizzle",53:"drizzle",55:"heavy drizzle",56:"freezing drizzle",57:"freezing drizzle",61:"light rain",63:"rain",65:"heavy rain",66:"freezing rain",67:"freezing rain",71:"light snow",73:"snow",75:"heavy snow",77:"snow grains",80:"rain showers",81:"rain showers",82:"heavy rain showers",85:"snow showers",86:"heavy snow showers",95:"thunderstorms",96:"thunderstorms with hail",99:"thunderstorms with hail"};
+async function geocode(place){const d=await getJSON("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name="+encodeURIComponent(place));return d.results?.[0]||null}
+async function weather(place){
+  const g=await geocode(place);if(!g)return `Hmm, I couldn't find a place called "${place}". Try a city name, like "weather in Toronto".`;
+  store.set("city",place);
+  const w=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${g.latitude}&longitude=${g.longitude}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`);
+  const c=w.current,d=w.daily,where=[g.name,g.admin1,g.country].filter(Boolean).join(", ");
+  const t=Math.round(c.temperature_2m),f=Math.round(t*9/5+32);
+  let tip=t<=-10?"Bundle up, it's freezing!":t<=5?"Grab a warm jacket.":t>=28?"Stay cool and drink water!":"";
+  if((d.precipitation_probability_max?.[0]||0)>=50)tip+=(tip?" ":"")+"Maybe bring an umbrella too.";
+  return `Right now in **${where}** it's **${t}°C** (${f}°F) with ${WEATHER[c.weather_code]||"mixed weather"}. Feels like ${Math.round(c.apparent_temperature)}°C, wind ${Math.round(c.wind_speed_10m)} km/h.\nToday: high ${Math.round(d.temperature_2m_max[0])}°C, low ${Math.round(d.temperature_2m_min[0])}°C, ${d.precipitation_probability_max?.[0]??0}% chance of rain or snow.${tip?"\n"+tip:""}\n<span class="src">Source: Open-Meteo</span>`;
+}
+async function timeIn(place){
+  const g=await geocode(place);if(!g||!g.timezone)return `I couldn't find the time zone for "${place}".`;
+  const now=new Date();
+  return `It's **${now.toLocaleTimeString([], {timeZone:g.timezone,hour:"numeric",minute:"2-digit"})}** in ${g.name}${g.country?", "+g.country:""} (${now.toLocaleDateString([], {timeZone:g.timezone,weekday:"long",month:"long",day:"numeric"})}).`;
+}
+async function define(word){
+  try{
+    const d=await getJSON("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(word.toLowerCase()));
+    const e=d[0],m=e.meanings.slice(0,2);
+    let out=`**${esc(e.word)}**${e.phonetic?" "+esc(e.phonetic):""}`;
+    m.forEach(x=>{const def=x.definitions[0];out+=`\n*${esc(x.partOfSpeech)}*: ${esc(def.definition)}${def.example?`\nExample: "${esc(def.example)}"`:""}`});
+    const syn=(m[0].synonyms||[]).slice(0,4);if(syn.length)out+=`\nSimilar words: ${esc(syn.join(", "))}`;
+    return out+`\n<span class="src">Source: Free Dictionary API</span>`;
+  }catch{return null}
+}
+async function country(kind,name){
+  try{
+    const d=await getJSON(`https://restcountries.com/v3.1/name/${encodeURIComponent(name)}?fields=name,capital,population,currencies,languages,region,subregion,area`);
+    const c=d.find(x=>x.name.common.toLowerCase()===name.toLowerCase())||d[0],n=c.name.common;
+    const cur=Object.values(c.currencies||{}).map(x=>x.name).join(", "),lang=Object.values(c.languages||{}).join(", ");
+    if(kind==="capital")return `The capital of **${n}** is **${(c.capital||["(none)"]).join(", ")}**.`;
+    if(kind==="population")return `**${n}** has about **${fmt(c.population)}** people.`;
+    if(kind==="currency")return `**${n}** uses the **${cur}**.`;
+    if(kind==="language")return `People in **${n}** speak **${lang}**.`;
+    return `**${n}** is in ${c.subregion||c.region}. Capital: ${(c.capital||[]).join(", ")}. Population: about ${fmt(c.population)}. Languages: ${lang}. Currency: ${cur}.`;
+  }catch{return null}
+}
+let rates=null;
+async function currency(q){
+  const m=q.toLowerCase().replace(/,/g,"").match(/(\d*\.?\d+)\s*([a-z]{3})\s+(?:to|in|into)\s+([a-z]{3})\b/);if(!m)return null;
+  const from=m[2].toUpperCase(),to=m[3].toUpperCase();
+  try{
+    const d=await getJSON("https://open.er-api.com/v6/latest/"+from);if(d.result!=="success"||!d.rates[to])return null;
+    const r=parseFloat(m[1])*d.rates[to];
+    return `${fmt(parseFloat(m[1]))} ${from} is about **${fmt(+r.toFixed(2))} ${to}**.\n<span class="src">Rates from ExchangeRate-API, updated ${new Date(d.time_last_update_unix*1000).toLocaleDateString()}</span>`;
+  }catch{return null}
+}
+/* Wikipedia: finds the best article and gives a short, friendly summary */
+async function wiki(query,longer=false){
+  const s=await getJSON("https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=5&srsearch="+encodeURIComponent(query));
+  const hits=s.query?.search||[];
+  for(const h of hits){
+    try{
+      const d=await getJSON("https://en.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(h.title.replace(/ /g,"_")));
+      if(d.type==="disambiguation"||!d.extract)continue;
+      lastTopic={title:d.title,url:d.content_urls?.desktop?.page};
+      let text=d.extract;
+      if(longer){
+        const x=await getJSON("https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&format=json&origin=*&titles="+encodeURIComponent(d.title));
+        const page=Object.values(x.query.pages)[0];if(page?.extract)text=page.extract;
+      }else{const sentences=text.match(/[^.!?]+[.!?]+(\s|$)/g)||[text];text=sentences.slice(0,3).join("").trim()}
+      const intro=pick(["Here's what I know about","Ooh, good one! About","Sure! Here's the scoop on","Happy to help! About"]);
+      return `${intro} **${esc(d.title)}**:\n${esc(text)}${d.thumbnail?.source&&!longer?`<img class="thumb" src="${esc(d.thumbnail.source)}" alt="">`:""}\n<span class="src">Source: <a href="${esc(lastTopic.url||"https://en.wikipedia.org")}" target="_blank" rel="noopener">Wikipedia</a>${longer?"":` · say "tell me more" for more`}</span>`;
+    }catch{}
+  }
+  return null;
+}
+const HOLIDAYS={christmas:[12,25],"new year":[1,1],"new years":[1,1],halloween:[10,31],valentine:[2,14],"valentines":[2,14],"canada day":[7,1],"independence day":[7,4],"st patrick":[3,17]};
+function daysUntil(name){
+  const key=Object.keys(HOLIDAYS).find(k=>name.includes(k));if(!key)return null;
+  const [mo,da]=HOLIDAYS[key],now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  let t=new Date(now.getFullYear(),mo-1,da);if(t<today)t=new Date(now.getFullYear()+1,mo-1,da);
+  const n=Math.round((t-today)/86400000);
+  return n===0?`It's **${cap(key)}** today! Have an amazing day!`:`There ${n===1?"is":"are"} **${n} day${n===1?"":"s"}** until ${cap(key)}${n<10?". Almost there!":"."}`;
+}
+
+async function reply(raw){
+  const q=raw.trim(),l=q.toLowerCase().replace(/[’]/g,"'"),bare=l.replace(/[?!.,]+$/g,"").trim();
+
+  // Safety first: someone who might be in danger gets help right away
+  if(/\b(kill (myself|me)|want to die|wanna die|suicid|end my life|hurt myself|self[- ]?harm|cut myself)\b/.test(l))
+    return `I'm really glad you told me, and I'm sorry you're going through something this hard. You deserve support from a real person right now.\n**In Canada or the US, call or text 988** to reach a crisis line any time. If you're somewhere else or in danger, call your local emergency number.\nIf you can, please talk to a parent, friend, teacher or another adult you trust. I'm here to keep chatting too.`;
+
+  // Name memory
+  let m=l.match(/\b(?:my name is|call me|i'm called|i am called)\s+([a-z][a-z'-]{0,20})/);
+  if(m){userName=cap(m[1]);store.set("name",userName);return pick([`Nice to meet you, **${esc(userName)}**! I'll remember that.`,`Got it, **${esc(userName)}**! That's a great name.`])}
+  if(/what'?s my name|do you (know|remember) my name|who am i\b/.test(l))return userName?`You're **${esc(userName)}**! How could I forget?`:`I don't know your name yet! Tell me by saying "my name is…"`;
+  if(/^(forget my name)/.test(bare)){userName="";store.set("name","");return "Done, I've forgotten your name."}
+
+  // Greetings & small talk
+  if(/^(hi|hey|hello|hiya|yo|sup|howdy|greetings|good (morning|afternoon|evening)|what'?s up|wassup)\b/.test(bare)&&bare.split(" ").length<=4)
+    return `${hi()} ${pick(["What would you like to know?","How can I help today?","Ask me anything!","What's on your mind?"])}`;
+  if(/how are (you|u)|how'?s it going|how do you feel|you ok\b/.test(l))return pick(["I'm doing great, thanks for asking! How about you?","Feeling awesome and ready to help! How are you doing?","Super, especially now that you're here! How's your day?"]);
+  if(/^(i'?m|i am|im|feeling)\s+(good|great|fine|ok|okay|awesome|happy|amazing|excellent)/.test(bare))return pick(["Yay, that makes me happy too!","Awesome! Anything I can help with?","Love to hear it!"]);
+  if(/^(i'?m|i am|im|i feel|feeling)\s+(sad|down|upset|lonely|bad|not good|stressed|worried|anxious|tired|bored|angry|mad)/.test(bare)){
+    if(/bored/.test(bare))return `Boredom alert! Want a joke, a fun fact, or a random question to think about? Here's a fact to start: ${pick(FACTS)}`;
+    if(/tired/.test(bare))return "Rest is important! A short break, some water, or a little stretch can help a lot. Want a joke to perk you up?";
+    return "I'm sorry you're feeling that way. It's okay to have tough days. Talking to someone you trust can really help. Want to tell me about it, or should I share something to cheer you up?";
+  }
+  if(/^(thanks|thank you|thx|ty|cheers|appreciate it)/.test(bare))return pick(["You're welcome!","Anytime!","Happy to help!","No problem at all!"]);
+  if(/^(bye|goodbye|see you|see ya|cya|good night|gn)\b/.test(bare))return pick([`Bye${userName?" "+esc(userName):""}! Come back soon!`,"See you later! Have an awesome day!","Goodbye! It was fun chatting."]);
+  if(/who are you|what are you|your name|are you (an? )?(ai|robot|bot|human)/.test(l))return "I'm **YauldAi**, your friendly helper! I'm not an AI model. I run on my own code, and I look things up on Wikipedia and other public sources to answer your questions. I can also do math, convert units, check the weather, tell the time, define words, and tell jokes!";
+  if(/who (made|created|built) you/.test(l))return "I was made by the YauldyCircle team, built with lots of code and a big heart!";
+  if(/^(help|what can you do|commands|how do (i|you) use)/.test(bare))return `Here's what I can do:\n• **Answer questions**: "who was Albert Einstein?", "what is a black hole?"\n• **Math**: "12 * 7 + 3", "20% of 80", "square root of 144"\n• **Convert units**: "5 km to miles", "100 f to c"\n• **Money**: "10 usd to cad"\n• **Weather**: "weather in Toronto"\n• **Time**: "what time is it in Tokyo?", "days until Christmas"\n• **Words**: "define happy"\n• **Countries**: "capital of Japan"\n• **Fun**: jokes, fun facts, flip a coin, roll a die`;
+  if(/\b(joke|make me laugh|something funny)\b/.test(l))return pick(JOKES);
+  if(/\b(fun fact|random fact|tell me a fact|interesting fact|did you know)\b/.test(l))return "Fun fact: "+pick(FACTS);
+  if(/\b(compliment me|say something nice)\b/.test(l))return pick(COMPLIMENTS);
+  if(/^(i love you|you'?re (awesome|great|cool|the best|smart)|good (bot|job)|nice)/.test(bare))return pick(["Aww, thank you! You're awesome too!","That made my day!","You're too kind!"]);
+  if(/^(you'?re|you are) (dumb|stupid|bad|useless|wrong)/.test(bare))return "Oops, sorry I missed the mark! Try asking in a different way and I'll do my best.";
+  if(/^(lol|haha|hehe|lmao|xd)/.test(bare))return pick(["Haha! Glad that made you laugh!","Hehe!","Want another one?"]);
+  if(/^(yes|yeah|yep|sure|ok|okay)$/.test(bare))return pick(["Awesome! What would you like to know?","Cool! Ask away.",`Great! Here's a fun fact: ${pick(FACTS)}`]);
+  if(/^(no|nope|nah)$/.test(bare))return "No problem! I'm here whenever you need me.";
+
+  // Random fun
+  if(/flip a coin|coin flip|heads or tails/.test(l))return `It's **${pick(["Heads","Tails"])}**!`;
+  m=l.match(/roll (?:a |an )?(?:(\d+)[- ]?sided )?(?:die|dice)|roll a d(\d+)/);if(m){const s=parseInt(m[1]||m[2]||6);return `You rolled a **${1+Math.floor(Math.random()*Math.min(Math.max(s,2),1000))}**!`}
+  m=l.match(/(?:random number|pick a number)(?: between (-?\d+) and (-?\d+))?/);if(m){const a=parseInt(m[1]??1),b=parseInt(m[2]??100),lo=Math.min(a,b),hi2=Math.max(a,b);return `How about **${lo+Math.floor(Math.random()*(hi2-lo+1))}**?`}
+  m=l.match(/(?:pick|choose|should i (?:pick|choose)?)\s*(?:between\s+)?(.+?)\s+or\s+(.+?)\??$/);if(m&&!/weather|time/.test(l))return `I pick **${esc(pick([m[1],m[2]]).trim())}**!`;
+
+  // Time & dates
+  m=l.match(/(?:what'?s the |what is the )?time (?:is it )?(?:right now )?(?:in|at) ([a-z .'-]+)\??$/);if(m)return await timeIn(m[1].trim());
+  if(/what time is it|what'?s the time|current time|time now/.test(l))return `It's **${new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}** right now.`;
+  if(/what(?:'?s| is) (?:the |today'?s )?date|what day is (?:it|today)|today'?s date/.test(l))return `Today is **${new Date().toLocaleDateString([], {weekday:"long",year:"numeric",month:"long",day:"numeric"})}**.`;
+  if(/(how (many|long)|days?) (days )?(until|till|to|before)/.test(l)){const r=daysUntil(l);if(r)return r}
+
+  // Weather
+  m=l.match(/weather(?: like)?(?: today| now)?(?: in| at| for)\s+([a-z .'-]+?)(?: today| now| tomorrow)?\??$/)||l.match(/(?:is it|will it be|will it)\s+(?:raining|rain|snowing|snow|cold|hot|warm|sunny)\s+(?:in|at)\s+([a-z .'-]+)\??$/)||l.match(/(?:temperature|forecast)(?: in| at| for)\s+([a-z .'-]+)\??$/);
+  if(m)return await weather(m[1].trim());
+  if(/\bweather\b|\btemperature\b|\bforecast\b/.test(l)){const city=store.get("city","");return city?await weather(city):"Sure! Which city? Try something like \"weather in Toronto\"."}
+
+  // Math, percentages, conversions, money
+  const pc=percentOf(l);if(pc)return `${fmt(pc.a)}% of ${fmt(pc.b)} is **${fmt(+pc.r.toPrecision(12))}**.`;
+  const conv=convertUnits(l);if(conv)return conv;
+  if(/\b[a-z]{3}\s+(?:to|in|into)\s+[a-z]{3}\b/.test(l)&&/\d/.test(l)){const r=await currency(l);if(r)return r}
+  if(looksLikeMath(l)){try{const v=calc(l);if(isFinite(v))return `${pick(["That's","The answer is","Easy!"])} **${fmt(+v.toPrecision(12))}**`;return "Hmm, that one goes off to infinity (or divides by zero). Try another!"}catch{}}
+
+  // Words
+  m=l.match(/^(?:define|definition of|meaning of)\s+([a-z'-]+)\??$/)||l.match(/^what does (?:the word )?["']?([a-z'-]+)["']? mean\??$/)||l.match(/^how do (?:you|i) spell ([a-z'-]+)\??$/);
+  if(m){const d=await define(m[1]);if(d)return d}
+  m=l.match(/how many (?:letters|characters) (?:are )?in (?:the word )?["']?([a-z'-]+)/);if(m)return `"${esc(m[1])}" has **${m[1].length}** letters.`;
+  m=l.match(/(?:spell|say) ["']?(.+?)["']? backwards?/);if(m)return `Backwards: **${esc([...m[1]].reverse().join(""))}**`;
+
+  // Countries
+  m=l.match(/capital (?:city )?of ([a-z .'-]+?)\??$/);if(m){const r=await country("capital",m[1].trim());if(r)return r}
+  m=l.match(/population of ([a-z .'-]+?)\??$/);if(m){const r=await country("population",m[1].trim());if(r)return r}
+  m=l.match(/(?:currency|money) (?:of|in|used in) ([a-z .'-]+?)\??$/);if(m){const r=await country("currency",m[1].trim());if(r)return r}
+  m=l.match(/(?:language|languages) (?:of|in|spoken in) ([a-z .'-]+?)\??$/);if(m){const r=await country("language",m[1].trim());if(r)return r}
+
+  // Follow-up
+  if(/^(tell me more|more|go on|continue|keep going|more info|and\??)$/.test(bare)){
+    if(lastTopic){const r=await wiki(lastTopic.title,true);if(r)return r}
+    return "More about what? Ask me about anything!";
+  }
+
+  // Everything else: look it up
+  const topic=topicOf(q);
+  if(topic.length<2)return pick(["Hmm, can you tell me a bit more?","I'm listening! What would you like to know?"]);
+  const w=await wiki(/^(who|what|when|where|why|how|which)\b/i.test(q)?q.replace(/[?]+$/,""):topic);
+  if(w)return w;
+  return pick([`I looked everywhere but couldn't find an answer about "${esc(topic)}". Could you ask it a different way?`,`Hmm, I'm stumped on that one! Try rewording it, or type "help" to see what I can do.`]);
+}
+
+/* =====================================================================
+   Chat screen
+   ===================================================================== */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ICONS={send:'<path d="M4 12l16-8-6 16-2-7z"/>',mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',moon:'<path d="M20 14.5A8 8 0 119.5 4a6.5 6.5 0 0010.5 10.5z"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>',speaker:'<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>'};
+const I=n=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
+document.querySelectorAll("[data-icon]").forEach(b=>b.innerHTML=I(b.dataset.icon));
+const FACE=`<svg class="face" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="yg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#55a2ff"/><stop offset="1" stop-color="#bd79ff"/></linearGradient></defs><circle cx="32" cy="32" r="30" fill="url(#yg)"/><circle cx="23" cy="28" r="5" fill="#fff"/><circle cx="41" cy="28" r="5" fill="#fff"/><circle cx="24" cy="29" r="2.4" fill="#1b1f3a"/><circle cx="42" cy="29" r="2.4" fill="#1b1f3a"/><path d="M22 40q10 9 20 0" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="16" cy="38" r="3" fill="#ff9ec7" opacity=".6"/><circle cx="48" cy="38" r="3" fill="#ff9ec7" opacity=".6"/></svg>`;
+$("logo").innerHTML=FACE;
+
+/* Bot text: safe HTML from our own code, with **bold** and *italic* */
+const format=t=>t.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/(^|[\s(])\*([^*\n]+)\*/g,"$1<i>$2</i>");
+let chatLog=store.get("history",[]);
+function addMsg(who,html,save=true){
+  const row=document.createElement("div");row.className="msg "+who;
+  row.innerHTML=(who==="bot"?FACE:"")+`<div class="bubble">${html}</div>`;
+  $("chat").appendChild(row);$("scroller").scrollTop=$("scroller").scrollHeight;
+  if(save){chatLog.push({who,html});chatLog=chatLog.slice(-60);store.set("history",chatLog)}
+  return row;
+}
+const SUGGEST=["Tell me a joke","Who was Albert Einstein?","Weather in Toronto","What is 15% of 240?","5 km to miles","Fun fact","Capital of Japan","Define curious"];
+function welcome(){
+  $("chat").innerHTML=`<div class="welcome">${FACE}<h1>${userName?"Welcome back, "+esc(userName)+"!":"Hi, I'm YauldAi!"}</h1><p>Your friendly helper. Ask me questions, do math, check the weather, look up words and more.</p><div class="chips">${SUGGEST.map(s=>`<button type="button" data-say="${esc(s)}">${esc(s)}</button>`).join("")}</div></div>`;
+}
+function render(){welcome();chatLog.forEach(h=>addMsg(h.who,h.html,false))}
+render();
+
+let speaking=store.get("voice",false);
+$("voiceBtn").classList.toggle("on",speaking);
+function speak(html){if(!speaking||!("speechSynthesis" in window))return;const tmp=document.createElement("div");tmp.innerHTML=html;tmp.querySelectorAll(".src").forEach(s=>s.remove());speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(tmp.textContent.slice(0,600)))}
+$("voiceBtn").onclick=()=>{speaking=!speaking;store.set("voice",speaking);$("voiceBtn").classList.toggle("on",speaking);if(!speaking&&"speechSynthesis" in window)speechSynthesis.cancel()};
+
+function setTheme(t){document.body.dataset.theme=t;$("themeBtn").innerHTML=I(t==="dark"?"sun":"moon");document.querySelector('meta[name="theme-color"]').content=t==="dark"?"#0f1226":"#f2f5fc";store.set("theme",t)}
+setTheme(store.get("theme",matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"));
+$("themeBtn").onclick=()=>setTheme(document.body.dataset.theme==="dark"?"light":"dark");
+$("clearBtn").onclick=()=>{if(!chatLog.length||confirm("Clear the whole chat?")){chatLog=[];store.set("history",[]);lastTopic=null;render()}};
+
+let busy=false;
+async function ask(text){
+  text=text.trim();if(!text||busy)return;busy=true;
+  addMsg("me",esc(text));$("input").value="";
+  const t=addMsg("bot",'<span class="typing"><span></span><span></span><span></span></span>',false);
+  let answer;
+  try{answer=await Promise.all([reply(text),new Promise(r=>setTimeout(r,350+Math.random()*350))]).then(v=>v[0])}
+  catch(e){console.warn(e);answer="Oops, I couldn't reach the internet to look that up. Check your connection and try again!"}
+  t.remove();const html=format(answer);addMsg("bot",html);speak(html);busy=false;$("input").focus();
+}
+$("form").onsubmit=e=>{e.preventDefault();ask($("input").value)};
+document.addEventListener("click",e=>{const b=e.target.closest("[data-say]");if(b)ask(b.dataset.say)});
+
+/* Voice input where the browser supports it */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR)$("mic").style.display="none";
+else{
+  const rec=new SR();rec.lang="en-US";rec.interimResults=false;
+  rec.onresult=e=>ask(e.results[0][0].transcript);
+  rec.onend=()=>$("mic").classList.remove("listening");
+  rec.onerror=()=>$("mic").classList.remove("listening");
+  $("mic").onclick=()=>{if($("mic").classList.contains("listening")){rec.stop();return}$("mic").classList.add("listening");try{rec.start()}catch{$("mic").classList.remove("listening")}};
+}
+$("input").focus();
+</script>
+</body>
+</html>
